@@ -1,0 +1,404 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    14px "Inter Variable",
+    sans-serif;
+  color: #14223b;
+  --blue: #1764ee;
+  --border: #e3e7ef;
+  --muted: #68758a;
+  --shadow: 0 5px 25px #18284820, 0 1px 4px #1828481c;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 550;
+}
+button:hover {
+  background: #f3f6fb;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+#map {
+  position: absolute;
+  inset: 0;
+  background: #edf1f4;
+}
+main,
+.controls button,
+.controls > div {
+  background: white;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+main {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 366px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 44px);
+  border-radius: 21px;
+  overflow: hidden;
+}
+header,
+.search,
+label,
+nav,
+.row small,
+.navigate {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 21px 20px 19px;
+  gap: 11px;
+}
+b {
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: white;
+  width: 36px;
+  height: 36px;
+  font-size: 24px;
+  border-radius: 10px;
+  flex: none;
+}
+h1 {
+  font-size: 21px;
+  letter-spacing: -0.85px;
+  margin: 0;
+  font-weight: 740;
+}
+header button {
+  margin-left: auto;
+  color: var(--muted);
+  padding: 4px;
+  border-radius: 50%;
+}
+.search,
+nav,
+.filters {
+  margin: 0 20px;
+  gap: 9px;
+}
+label,
+.search > button,
+nav button {
+  border: 1px solid #dce2eb;
+  border-radius: 11px;
+  height: 44px;
+}
+label {
+  flex: 1;
+  gap: 9px;
+  padding: 0 11px;
+  color: var(--muted);
+  min-width: 0;
+  background: #f7f9fb;
+}
+label:focus-within {
+  border-color: var(--blue);
+}
+input {
+  flex: 1;
+  outline: 0;
+  color: #14223b;
+}
+input::placeholder {
+  color: var(--muted);
+}
+.search > button {
+  width: 44px;
+}
+nav {
+  margin-top: 13px;
+  margin-bottom: 18px;
+}
+nav button {
+  flex: 1;
+  font-size: 13px;
+  height: 36px;
+  border-radius: 20px;
+}
+nav button[aria-pressed="true"],
+.on,
+.on:hover {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+i {
+  width: 12px;
+  height: 12px;
+  display: inline-block;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.blue {
+  background: var(--blue);
+  color: white;
+}
+.white {
+  background: white;
+  border: 1.5px solid #69788d;
+  color: #21314a;
+}
+[aria-pressed="true"] i {
+  border: 1.5px solid white;
+}
+.filters {
+  font-size: 13px;
+}
+.filters nav {
+  margin: 8px 0 16px;
+}
+.heading,
+.back {
+  border-top: 1px solid var(--border);
+  padding: 18px 20px 8px;
+  justify-content: space-between;
+}
+.heading span,
+h2 {
+  font-size: 16px;
+  font-weight: 680;
+  letter-spacing: -0.45px;
+}
+.heading svg {
+  display: none;
+}
+.heading:hover {
+  background: white;
+}
+small,
+footer,
+p {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.content {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 20px;
+}
+.list {
+  max-height: 435px;
+}
+.row {
+  width: 100%;
+  padding: 16px 0;
+  gap: 11px;
+  text-align: left;
+}
+.row + .row {
+  border-top: 1px solid #edf0f4;
+}
+.row b {
+  width: 33px;
+  height: 36px;
+  border-radius: 9px;
+  font-size: 20px;
+}
+.row b.white {
+  border: 1px solid #cbd4e2;
+}
+.row div {
+  flex: 1;
+  min-width: 0;
+}
+strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 640;
+  letter-spacing: -0.25px;
+}
+.row small {
+  margin-top: 6px;
+  gap: 4px;
+}
+small svg {
+  width: 13px;
+  height: 13px;
+}
+small svg + svg {
+  margin-left: 6px;
+}
+.row > svg {
+  color: #8693a7;
+  width: 15px;
+}
+.row span {
+  font-size: 12px;
+  max-width: 78px;
+  text-align: right;
+  font-weight: 600;
+}
+.free {
+  color: #087958;
+  background: #e7f8f0;
+  padding: 4px 8px;
+  border-radius: 7px;
+}
+footer {
+  padding: 14px;
+  text-align: center;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+}
+.back {
+  color: var(--blue);
+  font-size: 13px;
+  padding: 14px 0;
+  justify-content: start;
+  width: 100%;
+}
+section {
+  padding-bottom: 16px;
+}
+section strong {
+  display: inline;
+}
+section p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+a {
+  color: var(--blue);
+}
+.navigate {
+  background: var(--blue);
+  color: white;
+  text-decoration: none;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+}
+.controls {
+  position: absolute;
+  right: 22px;
+  bottom: 45px;
+  display: grid;
+  gap: 11px;
+  justify-items: end;
+}
+.controls button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+}
+.controls button:hover {
+  background: #f1f5fa;
+}
+.controls > div button {
+  box-shadow: none;
+}
+.controls > div button + button {
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 12px 12px;
+}
+.marker {
+  font:
+    700 13px "Inter Variable",
+    sans-serif;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 2px 6px #162c5450;
+  border: 2px solid white;
+}
+.marker.white {
+  border-color: #455874;
+}
+.marker.cluster {
+  min-width: 39px;
+  width: auto;
+  padding: 0 7px;
+  height: 39px;
+  border-radius: 40px;
+}
+.marker:hover,
+.marker.active {
+  background: #10274b;
+  color: white;
+  z-index: 3;
+  outline: 4px solid #1764ee4a;
+}
+@media (max-width: 680px) {
+  main {
+    top: 10px;
+    left: 10px;
+    width: calc(100% - 20px);
+    max-height: 60dvh;
+    border-radius: 16px;
+  }
+  header {
+    padding: 10px 16px;
+  }
+  header b {
+    height: 27px;
+    width: 27px;
+    font-size: 19px;
+    border-radius: 7px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .search,
+  nav {
+    margin: 0 12px;
+  }
+  input {
+    font-size: 16px;
+  }
+  nav {
+    margin-block: 8px;
+  }
+  .heading {
+    padding: 10px 14px;
+  }
+  .heading span {
+    font-size: 14px;
+  }
+  .heading svg {
+    display: block;
+  }
+  .expanded .heading svg {
+    transform: rotate(180deg);
+  }
+  .heading small {
+    margin-left: auto;
+  }
+  main:not(.expanded) .list,
+  footer {
+    display: none;
+  }
+  .controls {
+    bottom: 34px;
+    right: 10px;
+  }
+}
