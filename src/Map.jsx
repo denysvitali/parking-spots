@@ -56,7 +56,7 @@ export default function ParkingMap({
       maxZoom: 21,
       dragRotate: false,
       pitchWithRotate: false,
-      touchPitch: false,
+      touchPitch: true,
       attributionControl: { compact: true },
     });
     mapRef.current = map;
@@ -64,6 +64,7 @@ export default function ParkingMap({
       if (mobile.matches) onDismiss();
     }
     map.on("dragstart", dismiss);
+    map.on("pitchstart", dismiss);
     map.on("click", (e) => {
       if (e.originalEvent.target.closest(".marker")) return;
       if (
@@ -133,19 +134,15 @@ export default function ParkingMap({
       clear();
       const bounds = map.getBounds();
       const center = map.getCenter();
-      const pad = padding();
-      const edge = map.unproject([pad.left, pad.top]);
-      const bottom = map.unproject([
-        0,
-        container.current.clientHeight - pad.bottom,
-      ]).lat;
-      const visible = rows.filter(
-        (p) =>
-          bounds.contains([p.x, p.y]) &&
-          p.x >= edge.lng &&
-          p.y <= edge.lat &&
-          p.y >= bottom,
-      );
+      // A tilted viewport is a trapezoid on the ground. Check screen coordinates.
+      const pad = map.getPadding();
+      const right = container.current.clientWidth - pad.right;
+      const bottom = container.current.clientHeight - pad.bottom;
+      const visible = rows.filter((p) => {
+        if (!bounds.contains([p.x, p.y])) return false;
+        const { x, y } = map.project([p.x, p.y]);
+        return x >= pad.left && x <= right && y >= pad.top && y <= bottom;
+      });
       onView({ visible, center });
       for (const feature of index.getClusters(
         bounds.toArray().flat(),
