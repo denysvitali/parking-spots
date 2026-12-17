@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { stay, suggestedTimes } from "./stay";
+import { stay, suggestedTimes, afterMinutes } from "./stay";
 
 export default function StayForm({ period, apply }) {
   const [[start, end], setTimes] = useState(() =>
@@ -37,6 +37,21 @@ export default function StayForm({ period, apply }) {
           onChange={(e) => setTimes([start, e.target.value])}
         />
       </label>
+      <div className="presets">
+        {[30, 60, 120, 240].map((m) => (
+          <button
+            type="button"
+            key={m}
+            disabled={!start}
+            onClick={() => {
+              setTimes([start, afterMinutes(start, m)]);
+              setError("");
+            }}
+          >
+            {m < 60 ? "30 min" : m / 60 + " h"}
+          </button>
+        ))}
+      </div>
       <small>
         Estimated totals include metered hours only. Spaces with unknown limits
         or special rates are excluded.

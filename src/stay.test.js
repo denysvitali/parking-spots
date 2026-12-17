@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchingRows, stay } from "./stay.js";
+import { matchingRows, stay, afterMinutes } from "./stay.js";
 
 const blue = { blue: true, name: "Langstrasse" };
 const high = { rate: "HOCH 2h Mo-Sa 09:00-20:00", minutes: 120 };
@@ -44,4 +44,8 @@ test("disc rounding, lunch, evening and Sunday exceptions", () => {
 test("reject reversed and ambiguous times", () => {
   assert.throws(() => total(high, "11:00", "10:00"));
   assert.throws(() => total(high, "02:30", "03:30", "2026-10-25"));
+});
+test("duration buttons advance across midnight and clock changes", () => {
+  assert.equal(afterMinutes("2026-12-17T23:30", 120), "2026-12-18T01:30");
+  assert.equal(afterMinutes("2026-03-29T01:30", 60), "2026-03-29T03:30");
 });

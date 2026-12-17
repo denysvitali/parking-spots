@@ -4,14 +4,27 @@ import Supercluster from "supercluster";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Plus, Minus, LocateFixed, Maximize } from "lucide-react";
 
+export const mobile = matchMedia(
+  "(max-width: 680px) and (orientation: portrait), (max-width: 559px)",
+);
+
 function padding() {
-  return innerWidth <= 680
-    ? { top: 220, bottom: 65, left: 0, right: 0 }
+  return mobile.matches
+    ? { top: 116, bottom: 158, left: 0, right: 0 }
     : { left: 400, right: 0, top: 0, bottom: 0 };
 }
 
-export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
+export default function ParkingMap({
+  rows,
+  onView,
+  select,
+  selected,
+  mapRef,
+  onDismiss,
+  full,
+}) {
   const container = useRef();
+  const locationMarker = useRef();
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const index = useMemo(
@@ -37,7 +50,7 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
     const map = new maplibregl.Map({
       container: container.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: [8.531, 47.3725],
+      center: mobile.matches ? [8.539, 47.372] : [8.531, 47.3725],
       zoom: 13.65,
       minZoom: 10,
       maxZoom: 21,
@@ -47,8 +60,20 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
       attributionControl: { compact: true },
     });
     mapRef.current = map;
-    map.setPadding(padding());
-    map.on("resize", () => map.setPadding(padding()));
+    function dismiss() {
+      if (mobile.matches) onDismiss();
+    }
+    map.on("dragstart", dismiss);
+    map.on("click", (e) => {
+      if (e.originalEvent.target.closest(".marker")) return;
+      if (
+        map.getLayer("strips") &&
+        map.queryRenderedFeatures(e.point, { layers: ["strips"] }).length
+      )
+        return;
+      dismiss();
+    });
+
     map.on("load", () => {
       map.addSource("strips", {
         type: "geojson",
@@ -68,6 +93,16 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
     });
     return () => map.remove();
   }, []);
+  useEffect(() => {
+    const map = mapRef.current;
+    const layout = () =>
+      map.setPadding(
+        full ? { top: 0, bottom: 0, left: 0, right: 0 } : padding(),
+      );
+    layout();
+    map.on("resize", layout);
+    return () => map.off("resize", layout);
+  }, [full]);
   useEffect(() => {
     const map = mapRef.current;
     if (!ready) return;
@@ -100,9 +135,16 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
       const center = map.getCenter();
       const pad = padding();
       const edge = map.unproject([pad.left, pad.top]);
+      const bottom = map.unproject([
+        0,
+        container.current.clientHeight - pad.bottom,
+      ]).lat;
       const visible = rows.filter(
         (p) =>
-          bounds.contains([p.x, p.y]) && p.x >= edge.lng && p.y <= edge.lat,
+          bounds.contains([p.x, p.y]) &&
+          p.x >= edge.lng &&
+          p.y <= edge.lat &&
+          p.y >= bottom,
       );
       onView({ visible, center });
       for (const feature of index.getClusters(
@@ -122,8 +164,15 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
         el.title = p.cluster
           ? p.blues + " blue · " + (p.n - p.blues) + " white"
           : p.name;
-        el.onclick = () =>
-          p.cluster
+        if (!p.cluster && p.total !== undefined && map.getZoom() >= 18) {
+          const price = p.total ? "CHF " + p.total.toFixed(2) : "Free";
+          el.title += " · " + price;
+          if (map.getZoom() >= 19) el.dataset.price = price;
+        }
+        el.setAttribute("aria-label", el.title);
+        el.onclick = () => {
+          if (p.cluster && mobile.matches) onDismiss();
+          return p.cluster
             ? map.easeTo({
                 center: coords,
                 zoom: Math.max(
@@ -132,6 +181,7 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
                 ),
               })
             : select(p);
+        };
         markers.push(
           new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map),
         );
@@ -145,6 +195,7 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
     };
   }, [index, selected]);
   function locate() {
+    if (mobile.matches) onDismiss();
     setMessage("Finding your location…");
     navigator.geolocation?.getCurrentPosition(
       ({ coords }) => {
@@ -154,6 +205,13 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
           Math.abs(coords.longitude - 8.54) > 0.11
         )
           return setMessage("Outside Zürich");
+        locationMarker.current?.remove();
+        const dot = document.createElement("div");
+        dot.className = "location-dot";
+        dot.title = "Your location";
+        locationMarker.current = new maplibregl.Marker({ element: dot })
+          .setLngLat([coords.longitude, coords.latitude])
+          .addTo(mapRef.current);
         mapRef.current.flyTo({
           center: [coords.longitude, coords.latitude],
           zoom: 16,
@@ -167,22 +225,23 @@ export default function ParkingMap({ rows, onView, select, selected, mapRef }) {
   return (
     <>
       <div id="map" ref={container} />
-      <div className="controls">
+      <div className={full ? "controls full" : "controls"}>
         {message && <button onClick={() => setMessage("")}>{message} ×</button>}
         <button title="My location" onClick={locate}>
           <LocateFixed />
         </button>
         <button
           title="Show all Zürich"
-          onClick={() =>
+          onClick={() => {
+            if (mobile.matches) onDismiss();
             mapRef.current.fitBounds(
               [
                 [8.46, 47.32],
                 [8.61, 47.435],
               ],
               { padding: 30 },
-            )
-          }
+            );
+          }}
         >
           <Maximize />
         </button>

@@ -121,3 +121,11 @@ export function matchingRows(rows, period) {
   }
   return matches;
 }
+
+export function afterMinutes(start, minutes) {
+  return Temporal.PlainDateTime.from(start)
+    .toZonedDateTime(zone)
+    .add({ minutes })
+    .toPlainDateTime()
+    .toString({ smallestUnit: "minute" });
+}

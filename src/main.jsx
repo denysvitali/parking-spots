@@ -2,6 +2,7 @@ import React, { useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Search,
+  Expand,
   SlidersHorizontal,
   Info,
   X,
@@ -13,8 +14,9 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import "@fontsource-variable/inter";
-import ParkingMap from "./Map";
+import ParkingMap, { mobile } from "./Map";
 import "./style.css";
+import Sheet from "./Sheet";
 import StayForm from "./StayForm";
 import { matchingRows } from "./stay";
 
@@ -100,6 +102,8 @@ function App({ data }) {
   const [selected, setSelected] = useState(null);
   const [view, setView] = useState({ visible: [], center: { lng: 0, lat: 0 } });
   const [open, setOpen] = useState(false);
+  const [full, setFull] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [period, setPeriod] = useState(null);
   const timed = useMemo(() => matchingRows(data.rows, period), [data, period]);
   const rows = useMemo(
@@ -135,243 +139,326 @@ function App({ data }) {
       (a, b) => a.position - b.position || a.d - b.d,
     );
   }, [query, rows, view]);
+  function collapse() {
+    document.activeElement?.blur();
+    reset();
+  }
   function reset() {
+    setEditing(false);
     setPanel("");
     setSelected(null);
     setOpen(false);
   }
   function select(p) {
     if (!p) return;
+    document.activeElement?.blur();
+    setEditing(false);
+    setFull(false);
     setSelected(p);
     setPanel("details");
     setOpen(true);
     map.current.flyTo({
       center: [p.x, p.y],
-      offset: [0, innerWidth <= 680 ? innerHeight * 0.19 : 0],
-      zoom: Math.max(18, map.current.getZoom()),
+      offset: [0, mobile.matches ? -Math.min(110, innerHeight * 0.15) : 0],
+      zoom: Math.max(
+        mobile.matches && !p.line ? 19 : 18,
+        map.current.getZoom(),
+      ),
       duration: 700,
     });
   }
   function toggle(name) {
     reset();
     setPanel(panel === name ? "" : name);
-    setOpen(true);
+    setOpen(panel !== name);
   }
   return (
     <>
       <ParkingMap
+        full={full}
+        onDismiss={collapse}
         rows={rows}
         mapRef={map}
         onView={setView}
         selected={selected}
         select={select}
       />
-      <main className={open ? "expanded" : ""}>
-        <header>
-          <b>P</b>
-          <h1>Zürich Parking</h1>
-          <button title="About the data" onClick={() => toggle("info")}>
-            <Info />
-          </button>
-        </header>
-        <div className="search">
-          <label>
-            <Search />
-            <input
-              placeholder="Search streets in Zürich"
-              value={query}
-              onFocus={() => {
-                reset();
-                setOpen(true);
-              }}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  select(results[0]?.p);
-                  e.target.blur();
-                }
-              }}
-            />
-            {query && (
+      <button
+        className="map-mode"
+        aria-pressed={full}
+        title={full ? "Show filters" : "Full map"}
+        onClick={() => {
+          collapse();
+          setFull(!full);
+        }}
+      >
+        {full ? (
+          <>
+            <SlidersHorizontal /> Show filters
+          </>
+        ) : (
+          <Expand />
+        )}
+      </button>
+      <main
+        hidden={full}
+        className={(open ? "expanded " : "") + (editing ? "editing" : "")}
+      >
+        <div className="toolbar">
+          <header>
+            <b>P</b>
+            <h1>Zürich Parking</h1>
+            <button title="About the data" onClick={() => toggle("info")}>
+              <Info />
+            </button>
+          </header>
+          <div className="search">
+            <label>
+              <b className="mobile">P</b>
+              <Search />
+              <input
+                aria-label="Search streets in Zürich"
+                enterKeyHint="search"
+                autoComplete="off"
+                onKeyDownCapture={(e) => {
+                  if (e.key === "Escape") collapse();
+                }}
+                placeholder="Search streets in Zürich"
+                value={query}
+                onFocus={() => {
+                  reset();
+                  setEditing(true);
+                  setOpen(true);
+                }}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    select(results[0]?.p);
+                    e.target.blur();
+                  }
+                }}
+              />
+              {query && (
+                <button
+                  title="Clear search"
+                  onClick={() => {
+                    setQuery("");
+                    reset();
+                  }}
+                >
+                  <X />
+                </button>
+              )}
+            </label>
+            <button
+              aria-label="Filters"
+              className={panel === "filters" || fee !== "Any" ? "on" : ""}
+              title="Filters"
+              onClick={() => toggle("filters")}
+            >
+              <SlidersHorizontal />
+            </button>
+          </div>
+          <nav>
+            {["All", "Blue", "White"].map((z) => (
               <button
-                title="Clear search"
+                key={z}
+                aria-pressed={zone === z}
                 onClick={() => {
-                  setQuery("");
+                  reset();
+                  setZone(z);
+                  if (z === "Blue" && fee === "Paid") setFee("Any");
+                }}
+              >
+                {z !== "All" && <i className={z.toLowerCase()} />}
+                {z === "All" ? "All spots" : z}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <Sheet
+          open={open}
+          panel={panel}
+          collapse={collapse}
+          expand={() => setOpen(true)}
+        >
+          <div className="timebar">
+            <button
+              onClick={() => toggle("stay")}
+              aria-expanded={panel === "stay"}
+            >
+              <Clock3 />
+              {period
+                ? [period.start, period.end]
+                    .map(
+                      (t) =>
+                        t.slice(8, 10) +
+                        "." +
+                        t.slice(5, 7) +
+                        " " +
+                        t.slice(11),
+                    )
+                    .join(" → ")
+                : "Set arrival & departure"}
+              <ChevronDown />
+            </button>
+            {!period && (
+              <button
+                className="mobile"
+                title="Parking information"
+                onClick={() => toggle("info")}
+              >
+                <Info />
+              </button>
+            )}
+            {period && (
+              <button
+                title="Clear parking times"
+                onClick={() => {
+                  setPeriod(null);
                   reset();
                 }}
               >
                 <X />
               </button>
             )}
-          </label>
-          <button
-            className={panel === "filters" || fee !== "Any" ? "on" : ""}
-            title="Filters"
-            onClick={() => toggle("filters")}
-          >
-            <SlidersHorizontal />
-          </button>
-        </div>
-        <nav>
-          {["All", "Blue", "White"].map((z) => (
-            <button
-              key={z}
-              aria-pressed={zone === z}
-              onClick={() => {
+          </div>
+          {panel === "stay" ? (
+            <StayForm
+              period={period}
+              apply={(value) => {
                 reset();
-                setZone(z);
-                if (z === "Blue" && fee === "Paid") setFee("Any");
+                setPeriod(value);
               }}
-            >
-              {z !== "All" && <i className={z.toLowerCase()} />}
-              {z === "All" ? "All spots" : z}
-            </button>
-          ))}
-        </nav>
-        <div className="timebar">
-          <button
-            onClick={() => toggle("stay")}
-            aria-expanded={panel === "stay"}
-          >
-            <Clock3 />
-            {period
-              ? [period.start, period.end]
-                  .map(
-                    (t) =>
-                      t.slice(8, 10) + "." + t.slice(5, 7) + " " + t.slice(11),
-                  )
-                  .join(" → ")
-              : "Set arrival & departure"}
-            <ChevronDown />
-          </button>
-          {period && (
-            <button
-              title="Clear parking times"
-              onClick={() => {
-                setPeriod(null);
-                reset();
-              }}
-            >
-              <X />
-            </button>
-          )}
-        </div>
-        {panel === "stay" ? (
-          <StayForm
-            period={period}
-            apply={(value) => {
-              reset();
-              setPeriod(value);
-              setOpen(true);
-            }}
-          />
-        ) : (
-          <>
-            {panel === "filters" && (
-              <div className="filters">
-                Payment
-                <nav>
-                  {["Any", "Free", "Paid"].map((f) => (
-                    <button
-                      key={f}
-                      aria-pressed={fee === f}
-                      onClick={() => {
-                        setFee(f);
-                        if (f === "Paid" && zone === "Blue") setZone("All");
-                      }}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </nav>
-              </div>
-            )}
-            {["details", "info"].includes(panel) ? (
-              <div className="content">
-                <button className="back" onClick={reset}>
-                  <ArrowLeft /> Back to results
-                </button>
-                {selected ? (
-                  <Details p={selected} />
-                ) : (
-                  <section>
-                    <h2>About the map</h2>
-                    <p>
-                      Public blue and white car parking from{" "}
-                      <a href="https://data.stadt-zuerich.ch/dataset/geo_oeffentlich_zugaengliche_parkplaetze_dav">
-                        Stadt Zürich DAV
-                      </a>
-                      , dated {data.date}. Nearby{" "}
-                      <a href="https://data.stadt-zuerich.ch/dataset/geo_adressen_stadt_zuerich">
-                        city addresses
-                      </a>{" "}
-                      supply missing street names.
-                    </p>
-                    <p>
-                      Numbers show capacity, including estimates of one space
-                      per six metres of parking strip. Mixed clusters use the
-                      majority colour. Zoom in to see bays and strips.
-                    </p>
-                    <p>
-                      Availability is not live. Check local signs and meters for
-                      restrictions and current prices.
-                    </p>
-                  </section>
-                )}
-              </div>
-            ) : (
-              <>
-                <button className="heading" onClick={() => setOpen(!open)}>
-                  <span>
-                    {period
-                      ? "Estimated totals"
-                      : searching
-                        ? "Search results"
-                        : "Parking in view"}
-                  </span>
-                  <small>
-                    {fee !== "Any" ? fee + " · " : ""}~
-                    {results
-                      .reduce((n, g) => n + g.count, 0)
-                      .toLocaleString("en-US")}{" "}
-                    spots
-                  </small>
-                  <ChevronDown />
-                </button>
-                <div
-                  className="content list"
-                  key={query + zone + fee + view.center.lng}
-                >
-                  {results.slice(0, 100).map(({ p, key, count }) => (
-                    <button className="row" key={key} onClick={() => select(p)}>
-                      <b className={p.blue ? "blue" : "white"}>P</b>
-                      <div>
-                        <strong>{p.name}</strong>
-                        <small>
-                          <MapPin />
-                          {count} {count === 1 ? "spot" : "spots"}
-                          <Clock3 />
-                          {duration(p)}
-                        </small>
-                      </div>
-                      <span className={price(p) === "Free" ? "free" : ""}>
-                        {price(p)}
-                      </span>
-                      <ChevronRight />
-                    </button>
-                  ))}
-                  {!results.length && (
-                    <p>
-                      No matching parking. Try another street, time, filter or
-                      map area.
-                    </p>
+            />
+          ) : (
+            <>
+              {panel === "filters" && (
+                <div className="filters">
+                  Payment
+                  <nav>
+                    {["Any", "Free", "Paid"].map((f) => (
+                      <button
+                        key={f}
+                        aria-pressed={fee === f}
+                        onClick={() => {
+                          setFee(f);
+                          reset();
+                          if (f === "Paid" && zone === "Blue") setZone("All");
+                        }}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </nav>
+                </div>
+              )}
+              {["details", "info"].includes(panel) ? (
+                <div className="content">
+                  <button
+                    className="back"
+                    onClick={() => {
+                      reset();
+                      setOpen(true);
+                    }}
+                  >
+                    <ArrowLeft /> Back to results
+                  </button>
+                  {selected ? (
+                    <Details p={selected} />
+                  ) : (
+                    <section>
+                      <h2>About the map</h2>
+                      <p>
+                        Public blue and white car parking from{" "}
+                        <a href="https://data.stadt-zuerich.ch/dataset/geo_oeffentlich_zugaengliche_parkplaetze_dav">
+                          Stadt Zürich DAV
+                        </a>
+                        , dated {data.date}. Nearby{" "}
+                        <a href="https://data.stadt-zuerich.ch/dataset/geo_adressen_stadt_zuerich">
+                          city addresses
+                        </a>{" "}
+                        supply missing street names.
+                      </p>
+                      <p>
+                        Numbers show capacity, including estimates of one space
+                        per six metres of parking strip. Mixed clusters use the
+                        majority colour. Zoom in to see bays and strips.
+                      </p>
+                      <p>
+                        Availability is not live. Check local signs and meters
+                        for restrictions and current prices.
+                      </p>
+                    </section>
                   )}
                 </div>
-                <footer>Estimated capacity · No live availability</footer>
-              </>
-            )}
-          </>
-        )}
+              ) : (
+                <>
+                  <button
+                    className="heading"
+                    aria-expanded={open}
+                    onClick={() => (open ? collapse() : setOpen(true))}
+                  >
+                    <span>
+                      {!open && mobile.matches
+                        ? "View results"
+                        : period
+                          ? "Estimated totals"
+                          : searching
+                            ? "Search results"
+                            : "Parking in view"}
+                    </span>
+                    <small>
+                      {fee !== "Any" ? fee + " · " : ""}~
+                      {results
+                        .reduce((n, g) => n + g.count, 0)
+                        .toLocaleString("en-US")}{" "}
+                      spots
+                    </small>
+                    <ChevronDown />
+                  </button>
+                  <div
+                    className="content list"
+                    key={query + zone + fee + view.center.lng}
+                  >
+                    {results.slice(0, 100).map(({ p, key, count }) => (
+                      <button
+                        className="row"
+                        key={key}
+                        onClick={() => select(p)}
+                      >
+                        <b className={p.blue ? "blue" : "white"}>P</b>
+                        <div>
+                          <strong>{p.name}</strong>
+                          <small>
+                            <MapPin />
+                            {count} {count === 1 ? "spot" : "spots"}
+                            <Clock3 />
+                            {duration(p)}
+                          </small>
+                        </div>
+                        <span className={price(p) === "Free" ? "free" : ""}>
+                          {price(p)}
+                        </span>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                    {!results.length && (
+                      <p>
+                        No matching parking. Try another street, time, filter or
+                        map area.
+                      </p>
+                    )}
+                  </div>
+                  <footer>Estimated capacity · No live availability</footer>
+                </>
+              )}
+            </>
+          )}
+        </Sheet>
       </main>
     </>
   );
