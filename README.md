@@ -1,10 +1,20 @@
-# Zürich Parking
+# Parking Spots
 
-A React and MapLibre street parking map with [OpenFreeMap](https://openfreemap.org/) tiles. Search across the city, filter by markings or payment, then select a bay or strip for its tariff and directions.
+[Open the parking map](https://denysvitali.github.io/parking-spots/)
+
+Parking Spots maps public street parking using municipal open data. Search by street, filter by markings or payment, and select a bay or parking strip for prices and directions.
+
+## City coverage
+
+**Zürich, Switzerland** is the first supported city. The map covers blue and white parking areas. Other cities can be added as local data becomes available. Each city needs its own data sources, parking categories and pricing rules.
+
+## Development
+
+The app uses React, MapLibre GL JS and [OpenFreeMap](https://openfreemap.org/) tiles.
 
 Run `npm ci` and `npm run dev` with Node 24. Use `npm run build` and `npm run preview` to test the static site. The Pages workflow publishes `dist/` on pushes to `main`. Set the Pages source to GitHub Actions.
 
-## Data
+## Zürich data and pricing
 
 Run `npm run refresh` with Python 3 to update the bundled snapshot, then commit the resulting JSON.
 
