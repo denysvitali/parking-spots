@@ -6,7 +6,7 @@ import { Plus, Minus, LocateFixed, Maximize } from "lucide-react";
 
 function padding() {
   return innerWidth <= 680
-    ? { top: 190, bottom: 65, left: 0, right: 0 }
+    ? { top: 220, bottom: 65, left: 0, right: 0 }
     : { left: 400, right: 0, top: 0, bottom: 0 };
 }
 

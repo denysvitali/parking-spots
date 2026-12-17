@@ -15,9 +15,13 @@ import {
 import "@fontsource-variable/inter";
 import ParkingMap from "./Map";
 import "./style.css";
+import StayForm from "./StayForm";
+import { matchingRows } from "./stay";
 
 const clean = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 function price(p) {
+  if (p.total !== undefined)
+    return p.total ? "CHF " + p.total.toFixed(2) : "Free";
   if (!p.rate) return "Free";
   if (p.rate.startsWith("NIEDER")) return "CHF 0.50/h";
   if (p.rate.startsWith("HOCH"))
@@ -40,7 +44,8 @@ function Details({ p }) {
         {p.blue ? "Blue zone" : "White zone"} ·{" "}
         {p.line ? "Approx. " + p.n + " spaces" : "Individual bay"}
       </p>
-      <strong>{price(p)}</strong> · {duration(p)}{" "}
+      <strong>{price(p)}</strong>
+      {p.total !== undefined ? " estimated total" : ""} · {duration(p)}{" "}
       {p.minutes || p.blue ? "maximum" : ""}
       {standard && (
         <p>
@@ -95,14 +100,17 @@ function App({ data }) {
   const [selected, setSelected] = useState(null);
   const [view, setView] = useState({ visible: [], center: { lng: 0, lat: 0 } });
   const [open, setOpen] = useState(false);
+  const [period, setPeriod] = useState(null);
+  const timed = useMemo(() => matchingRows(data.rows, period), [data, period]);
   const rows = useMemo(
     () =>
-      data.rows.filter(
+      timed.filter(
         (p) =>
           (zone === "All" || p.blue === (zone === "Blue")) &&
-          (fee === "Any" || !!p.rate === (fee === "Paid")),
+          (fee === "Any" ||
+            (period ? p.total > 0 : !!p.rate) === (fee === "Paid")),
       ),
-    [zone, fee],
+    [zone, fee, timed, period],
   );
   const searching = !!query.trim();
   const results = useMemo(() => {
@@ -220,98 +228,148 @@ function App({ data }) {
             </button>
           ))}
         </nav>
-        {panel === "filters" && (
-          <div className="filters">
-            Payment
-            <nav>
-              {["Any", "Free", "Paid"].map((f) => (
-                <button
-                  key={f}
-                  aria-pressed={fee === f}
-                  onClick={() => {
-                    setFee(f);
-                    if (f === "Paid" && zone === "Blue") setZone("All");
-                  }}
-                >
-                  {f}
-                </button>
-              ))}
-            </nav>
-          </div>
-        )}
-        {["details", "info"].includes(panel) ? (
-          <div className="content">
-            <button className="back" onClick={reset}>
-              <ArrowLeft /> Back to results
+        <div className="timebar">
+          <button
+            onClick={() => toggle("stay")}
+            aria-expanded={panel === "stay"}
+          >
+            <Clock3 />
+            {period
+              ? [period.start, period.end]
+                  .map(
+                    (t) =>
+                      t.slice(8, 10) + "." + t.slice(5, 7) + " " + t.slice(11),
+                  )
+                  .join(" → ")
+              : "Set arrival & departure"}
+            <ChevronDown />
+          </button>
+          {period && (
+            <button
+              title="Clear parking times"
+              onClick={() => {
+                setPeriod(null);
+                reset();
+              }}
+            >
+              <X />
             </button>
-            {selected ? (
-              <Details p={selected} />
-            ) : (
-              <section>
-                <h2>About the map</h2>
-                <p>
-                  Public blue and white car parking from{" "}
-                  <a href="https://data.stadt-zuerich.ch/dataset/geo_oeffentlich_zugaengliche_parkplaetze_dav">
-                    Stadt Zürich DAV
-                  </a>
-                  , dated {data.date}. Nearby{" "}
-                  <a href="https://data.stadt-zuerich.ch/dataset/geo_adressen_stadt_zuerich">
-                    city addresses
-                  </a>{" "}
-                  supply missing street names.
-                </p>
-                <p>
-                  Numbers show capacity, including estimates of one space per
-                  six metres of parking strip. Mixed clusters use the majority
-                  colour. Zoom in to see bays and strips.
-                </p>
-                <p>
-                  Availability is not live. Check local signs and meters for
-                  restrictions and current prices.
-                </p>
-              </section>
-            )}
-          </div>
+          )}
+        </div>
+        {panel === "stay" ? (
+          <StayForm
+            period={period}
+            apply={(value) => {
+              reset();
+              setPeriod(value);
+              setOpen(true);
+            }}
+          />
         ) : (
           <>
-            <button className="heading" onClick={() => setOpen(!open)}>
-              <span>{searching ? "Search results" : "Parking in view"}</span>
-              <small>
-                {fee !== "Any" ? fee + " · " : ""}~
-                {results
-                  .reduce((n, g) => n + g.count, 0)
-                  .toLocaleString("en-US")}{" "}
-                spots
-              </small>
-              <ChevronDown />
-            </button>
-            <div
-              className="content list"
-              key={query + zone + fee + view.center.lng}
-            >
-              {results.slice(0, 100).map(({ p, key, count }) => (
-                <button className="row" key={key} onClick={() => select(p)}>
-                  <b className={p.blue ? "blue" : "white"}>P</b>
-                  <div>
-                    <strong>{p.name}</strong>
-                    <small>
-                      <MapPin />
-                      {count} {count === 1 ? "spot" : "spots"}
-                      <Clock3 />
-                      {duration(p)}
-                    </small>
-                  </div>
-                  <span className={p.rate ? "" : "free"}>{price(p)}</span>
-                  <ChevronRight />
+            {panel === "filters" && (
+              <div className="filters">
+                Payment
+                <nav>
+                  {["Any", "Free", "Paid"].map((f) => (
+                    <button
+                      key={f}
+                      aria-pressed={fee === f}
+                      onClick={() => {
+                        setFee(f);
+                        if (f === "Paid" && zone === "Blue") setZone("All");
+                      }}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </nav>
+              </div>
+            )}
+            {["details", "info"].includes(panel) ? (
+              <div className="content">
+                <button className="back" onClick={reset}>
+                  <ArrowLeft /> Back to results
                 </button>
-              ))}
-              {!results.length && (
-                <p>
-                  No matching parking. Try another street, filter or map area.
-                </p>
-              )}
-            </div>
-            <footer>Estimated capacity · No live availability</footer>
+                {selected ? (
+                  <Details p={selected} />
+                ) : (
+                  <section>
+                    <h2>About the map</h2>
+                    <p>
+                      Public blue and white car parking from{" "}
+                      <a href="https://data.stadt-zuerich.ch/dataset/geo_oeffentlich_zugaengliche_parkplaetze_dav">
+                        Stadt Zürich DAV
+                      </a>
+                      , dated {data.date}. Nearby{" "}
+                      <a href="https://data.stadt-zuerich.ch/dataset/geo_adressen_stadt_zuerich">
+                        city addresses
+                      </a>{" "}
+                      supply missing street names.
+                    </p>
+                    <p>
+                      Numbers show capacity, including estimates of one space
+                      per six metres of parking strip. Mixed clusters use the
+                      majority colour. Zoom in to see bays and strips.
+                    </p>
+                    <p>
+                      Availability is not live. Check local signs and meters for
+                      restrictions and current prices.
+                    </p>
+                  </section>
+                )}
+              </div>
+            ) : (
+              <>
+                <button className="heading" onClick={() => setOpen(!open)}>
+                  <span>
+                    {period
+                      ? "Estimated totals"
+                      : searching
+                        ? "Search results"
+                        : "Parking in view"}
+                  </span>
+                  <small>
+                    {fee !== "Any" ? fee + " · " : ""}~
+                    {results
+                      .reduce((n, g) => n + g.count, 0)
+                      .toLocaleString("en-US")}{" "}
+                    spots
+                  </small>
+                  <ChevronDown />
+                </button>
+                <div
+                  className="content list"
+                  key={query + zone + fee + view.center.lng}
+                >
+                  {results.slice(0, 100).map(({ p, key, count }) => (
+                    <button className="row" key={key} onClick={() => select(p)}>
+                      <b className={p.blue ? "blue" : "white"}>P</b>
+                      <div>
+                        <strong>{p.name}</strong>
+                        <small>
+                          <MapPin />
+                          {count} {count === 1 ? "spot" : "spots"}
+                          <Clock3 />
+                          {duration(p)}
+                        </small>
+                      </div>
+                      <span className={price(p) === "Free" ? "free" : ""}>
+                        {price(p)}
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                  {!results.length && (
+                    <p>
+                      No matching parking. Try another street, time, filter or
+                      map area.
+                    </p>
+                  )}
+                </div>
+                <footer>Estimated capacity · No live availability</footer>
+              </>
+            )}
           </>
         )}
       </main>

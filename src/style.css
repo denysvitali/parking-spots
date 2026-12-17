@@ -402,3 +402,58 @@ a {
     right: 10px;
   }
 }
+.timebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -6px 20px 12px;
+  color: #1559ca;
+  font-size: 13px;
+}
+.timebar button {
+  padding: 5px 0;
+}
+.timebar svg {
+  width: 16px;
+  height: 16px;
+}
+.stay {
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow: auto;
+}
+.stay label {
+  font-size: 13px;
+  background: white;
+}
+.stay input {
+  font-size: 14px;
+  text-align: right;
+}
+.stay button {
+  padding: 12px;
+  border-radius: 10px;
+}
+.stay small {
+  line-height: 1.5;
+}
+.stay p {
+  color: #b52435;
+  margin: 0;
+}
+@media (max-width: 680px) {
+  .timebar {
+    margin: 0 14px 6px;
+  }
+  main:has(.stay) {
+    max-height: 90dvh;
+  }
+  .stay {
+    padding: 12px;
+  }
+  .stay input {
+    font-size: 16px;
+  }
+}
