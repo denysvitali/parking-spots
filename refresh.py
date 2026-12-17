@@ -20,6 +20,8 @@ addresses = defaultdict(list)
 streets = {}
 for (x,y,*_), a in feed("adrstzh_adressen_stzh_p","Adressen_Stadt_Zuerich"):
     name = a["lokalisationsname"]
+    if not name:
+        continue
     streets[a["lokalisationnummer"]] = name
     addresses[cell(x,y)].append((x,y,name))
 
