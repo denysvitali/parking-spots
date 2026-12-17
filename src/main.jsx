@@ -108,19 +108,24 @@ function App({ data }) {
   const results = useMemo(() => {
     const { lng, lat } = view.center;
     const groups = new Map();
+    const term = clean(query.trim());
     for (const p of searching ? rows : view.visible) {
-      if (searching && !clean(p.name).includes(clean(query.trim()))) continue;
+      const position = searching ? clean(p.name).indexOf(term) : 0;
+      if (position < 0) continue;
       const key = [p.name, p.blue, p.minutes, p.rate].join("|");
       const d = Math.hypot((lng - p.x) * 75000, (lat - p.y) * 111000);
       const g = groups.get(key);
       groups.set(key, {
         key,
+        position,
         p: !g || d < g.d ? p : g.p,
         d: Math.min(d, g?.d ?? Infinity),
         count: (g?.count || 0) + p.n,
       });
     }
-    return [...groups.values()].sort((a, b) => a.d - b.d);
+    return [...groups.values()].sort(
+      (a, b) => a.position - b.position || a.d - b.d,
+    );
   }, [query, rows, view]);
   function reset() {
     setPanel("");
