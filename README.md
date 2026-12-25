@@ -11,7 +11,8 @@ Parking Spots maps public street parking using municipal open data. Search by st
 | Zürich | [Stadt Zürich DAV](https://data.stadt-zuerich.ch/dataset/geo_oeffentlich_zugaengliche_parkplaetze_dav) | Bays and strips with tariffs |
 | Basel | [Kanton Basel-Stadt](https://data.bs.ch/explore/dataset/100329/) | Tariffs, positioned by street only |
 | Lucerne | [Stadt Luzern](https://opendata.swiss/de/dataset/parkplatze-auf-offentlichem-grund) | Parking areas with tariffs |
-| Bern, Lugano | [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) | Incomplete, prices mostly unknown |
+| Lugano | [Canton Ticino](https://www4.ti.ch/dt/sg/sai/ugeo/temi/geoportale-ticino/geoportale) and swisstopo | Car parks, plus blue zones detected in aerial photos |
+| Bern | [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) | Incomplete, prices mostly unknown |
 
 Link to a city with its id, for example `#basel`.
 
@@ -33,6 +34,11 @@ Run `npm run refresh` with Python 3 to update every city, or `npm run refresh --
 - Bern also publishes [official parking data](https://opendata.swiss/de/dataset/parkplatze-offentlich). It would be the better source, but its server refused our requests in December 2026.
 - OpenStreetMap entries count only if they are open to the public. Missing capacity is estimated from the mapped area.
 - Flat hourly rates are prorated, because the billing increments are not published. Rates with day passes or free periods are shown but not estimated.
+
+### Lugano
+
+- The city publishes no positions for street parking. Car parks are the areas marked as public parking in the official swissTLM3D map, served by the canton. Their capacity is estimated from the area and their prices are unknown.
+- `detect_blue_bays.py` finds blue bays in swisstopo's 10 cm aerial photos of 2021 and 2024 and writes `data/lugano-blue.json`. Rerun it with `uv run detect_blue_bays.py` when new photos appear, about every three years. It misses bays under trees or worn paint, and white metered bays.
 
 ### Zürich
 

@@ -13,14 +13,14 @@ import json
 import math
 import re
 import sys
-import time
 import zipfile
 from collections import defaultdict
 from functools import cache
 from pathlib import Path
-from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
+
+from geo import LUGANO, fetch, inside, lugano_area, ticino, wgs84
 
 def feed(layer, dataset="oeffentlich_zugaengliche_Parkplaetze_DAV"):
     url = (f"https://www.ogd.stadt-zuerich.ch/wfs/geoportal/{dataset}"
@@ -86,24 +86,6 @@ def zurich():
         raise ValueError("Incomplete Zürich data")
     return date, rows
 
-def fetch(url, data=None):
-    request = Request(url, data, {"User-Agent":"parking-spots-refresh"})
-    for delay in (10,20,40,None):
-        try:
-            with urlopen(request, timeout=120) as response:
-                return response.read()
-        except HTTPError as error:
-            if delay is None or error.code not in (429,502,503,504):
-                raise
-            time.sleep(delay)
-
-def wgs84(east, north):
-    """Swisstopo's approximate LV95 conversion, accurate to about a metre."""
-    e,n = (east-2600000)/1e6, (north-1200000)/1e6
-    lon = 2.6779094+4.728982*e+.791484*e*n+.1306*e*n*n-.0436*e**3
-    lat = 16.9023892+3.238272*n-.270978*e*e-.002528*n*n-.0447*e*e*n-.0140*n**3
-    return round(lon*100/36,6), round(lat*100/36,6)
-
 @cache
 def directory():
     """Swiss addresses as {municipality: [(x, y, street, postcode)]}."""
@@ -111,7 +93,7 @@ def directory():
     archive = zipfile.ZipFile(io.BytesIO(fetch(
         f"https://data.geo.admin.ch/ch.swisstopo.{base}/{base}_ch/{base}_ch_2056.csv.zip")))
     member = next(n for n in archive.namelist() if n.endswith(".csv"))
-    names = ("Basel","Riehen","Bettingen","Luzern","Bern","Lugano")
+    names = ("Basel","Riehen","Bettingen","Luzern","Bern",*LUGANO)
     wanted = re.compile(";(COM_NAME|"+"|".join(names)+");")
     towns = defaultdict(list)
     with archive.open(member) as file:
@@ -124,15 +106,16 @@ def directory():
                     a["STN_LABEL"],a["ZIP_LABEL"][:4]))
     return towns
 
-def street_finder(town):
+def street_finder(*towns):
     grid = defaultdict(list)
-    for a in directory()[town]:
-        grid[cell(*a[:2])].append(a)
+    for town in towns:
+        for a in directory()[town]:
+            grid[cell(*a[:2])].append(a)
     def find(x, y):
         i,j = cell(x,y)
         near = (a for u in range(i-2,i+3) for v in range(j-2,j+3) for a in grid[u,v])
         return min(near, key=lambda a: ((a[0]-x)*.68)**2+(a[1]-y)**2,
-                   default=(0,0,town))[2]
+                   default=(0,0,towns[0]))[2]
     return find
 
 def basel():
@@ -257,13 +240,43 @@ def openstreetmap(town):
             **({"approx":True} if approx else {})))
     return data["osm3s"]["timestamp_osm_base"][:10], rows
 
+def area(ring):
+    """Square metres of a small WGS84 polygon."""
+    scale = 111320*math.cos(math.radians(ring[0][1]))
+    points = [((p[0]-ring[0][0])*scale,(p[1]-ring[0][1])*111320) for p in ring]
+    return abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(points,points[1:]))/2)
+
+def lugano():
+    """Official car parks, plus blue bays found by detect_blue_bays.py."""
+    within = lugano_area()
+    find = street_finder(*LUGANO)
+    rows,lots,dates = [],[],[]
+    for f in ticino("carparks"):
+        p = f["properties"]
+        if p["oggetto_topografico"] != "Parcheggio pubblico":
+            continue
+        ring = f["geometry"]["coordinates"][0]
+        x,y = (round(sum(c[i] for c in ring[:-1])/(len(ring)-1),6) for i in (0,1))
+        if within(x,y):
+            lots.append(ring)
+            dates.append(p["data_aggiornamento"])
+            rows.append(dict(x=x,y=y,name=find(x,y),blue=None,n=max(1,round(area(ring)/25)),
+                             minutes=None,rate="",approx=True))
+    for s in json.loads(Path("data/lugano-blue.json").read_text())["strips"]:
+        a,b = s["line"][(len(s["line"])-1)//2:][:2]
+        x,y = (round((u+v)/2,6) for u,v in zip(a,b))
+        if not any(inside(x,y,ring) for ring in lots):
+            rows.append(dict(x=x,y=y,name=s["name"] or find(x,y),blue=True,n=s["n"],
+                             minutes=None,rate=None,line=s["line"]))
+    return max(dates), rows
+
 # Each city has a minimum row count to catch truncated downloads.
 CITIES = {
     "zurich": (zurich,15000),
     "basel": (basel,500),
     "lucerne": (lucerne,900),
     "bern": (lambda: openstreetmap("Bern"),150),
-    "lugano": (lambda: openstreetmap("Lugano"),60),
+    "lugano": (lugano,500),
 }
 
 for city in sys.argv[1:] or CITIES:

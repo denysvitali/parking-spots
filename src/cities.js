@@ -88,9 +88,9 @@ export const cities = [
     ],
     easter: [1, 39, 50, 60],
     source: [
-      "OpenStreetMap contributors",
-      "https://www.openstreetmap.org/copyright",
+      "Canton Ticino and swisstopo",
+      "https://www4.ti.ch/dt/sg/sai/ugeo/temi/geoportale-ticino/geoportale",
     ],
-    note: "Coverage is incomplete: many streets are missing, and markings, prices and time limits are often unknown. City meters normally charge Mon–Sat 7:00–19:00.",
+    note: "Car parks come from the official map. Blue zones were detected in aerial photos from 2021 and 2024, so some bays are missing and a few are wrong. City meters normally charge Mon–Sat 7:00–19:00.",
   },
 ];
