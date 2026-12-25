@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { stay, suggestedTimes, afterMinutes } from "./stay";
 
-export default function StayForm({ period, apply }) {
+export default function StayForm({ period, apply, city }) {
   const [[start, end], setTimes] = useState(() =>
     period ? [period.start, period.end] : suggestedTimes(),
   );
@@ -12,13 +12,13 @@ export default function StayForm({ period, apply }) {
       onSubmit={(e) => {
         e.preventDefault();
         try {
-          apply(stay(start, end));
+          apply(stay(start, end, city));
         } catch (err) {
           setError(err.message);
         }
       }}
     >
-      <strong>Parking times · Zürich</strong>
+      <strong>Parking times · {city.name}</strong>
       <label>
         Arrival
         <input

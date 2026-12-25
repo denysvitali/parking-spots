@@ -22,6 +22,7 @@ export default function ParkingMap({
   mapRef,
   onDismiss,
   full,
+  city,
 }) {
   const container = useRef();
   const locationMarker = useRef();
@@ -50,7 +51,7 @@ export default function ParkingMap({
     const map = new maplibregl.Map({
       container: container.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: mobile.matches ? [8.539, 47.372] : [8.531, 47.3725],
+      center: city.center,
       zoom: 13.65,
       minZoom: 10,
       maxZoom: 21,
@@ -132,6 +133,8 @@ export default function ParkingMap({
     }
     function update() {
       clear();
+      // Removing the map mid-animation ends the move after unmounting.
+      if (!container.current) return;
       const bounds = map.getBounds();
       const center = map.getCenter();
       // A tilted viewport is a trapezoid on the ground. Check screen coordinates.
@@ -159,7 +162,7 @@ export default function ParkingMap({
           (selected?.id === p.id && !p.cluster ? " active" : "");
         el.textContent = p.cluster || p.n > 1 ? p.n : "P";
         el.title = p.cluster
-          ? p.blues + " blue · " + (p.n - p.blues) + " white"
+          ? p.blues + " blue · " + (p.n - p.blues) + " other"
           : p.name;
         if (!p.cluster && p.total !== undefined && map.getZoom() >= 18) {
           const price = p.total ? "CHF " + p.total.toFixed(2) : "Free";
@@ -198,10 +201,12 @@ export default function ParkingMap({
       ({ coords }) => {
         setMessage("");
         if (
-          Math.abs(coords.latitude - 47.38) > 0.08 ||
-          Math.abs(coords.longitude - 8.54) > 0.11
+          !new maplibregl.LngLatBounds(city.bounds).contains([
+            coords.longitude,
+            coords.latitude,
+          ])
         )
-          return setMessage("Outside Zürich");
+          return setMessage("Outside " + city.name);
         locationMarker.current?.remove();
         const dot = document.createElement("div");
         dot.className = "location-dot";
@@ -228,16 +233,10 @@ export default function ParkingMap({
           <LocateFixed />
         </button>
         <button
-          title="Show all Zürich"
+          title={"Show all " + city.name}
           onClick={() => {
             if (mobile.matches) onDismiss();
-            mapRef.current.fitBounds(
-              [
-                [8.46, 47.32],
-                [8.61, 47.435],
-              ],
-              { padding: 30 },
-            );
+            mapRef.current.fitBounds(city.bounds, { padding: 30 });
           }}
         >
           <Maximize />

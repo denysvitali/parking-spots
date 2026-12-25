@@ -89,6 +89,18 @@ h1 {
   margin: 0;
   font-weight: 740;
 }
+select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+h1 select {
+  margin-left: -4px;
+}
 header button {
   margin-left: auto;
   color: var(--muted);
@@ -486,12 +498,19 @@ a {
     margin: 10px 0;
     gap: 8px;
   }
+  nav select,
   nav button {
     height: 42px;
     background: white;
     box-shadow: 0 2px 7px #12254424;
     border: 0;
     font-size: 14px;
+  }
+  nav select {
+    flex: none;
+    border-radius: 20px;
+    padding: 0 6px 0 10px;
+    font-weight: 600;
   }
   .sheet {
     display: flex;

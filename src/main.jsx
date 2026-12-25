@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Search,
@@ -19,12 +19,16 @@ import "./style.css";
 import Sheet from "./Sheet";
 import StayForm from "./StayForm";
 import { matchingRows } from "./stay";
+import { cities } from "./cities";
 
 const clean = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 function price(p) {
   if (p.total !== undefined)
     return p.total ? "CHF " + p.total.toFixed(2) : "Free";
+  if (p.rate === "") return "Check sign";
   if (!p.rate) return "Free";
+  const hourly = /^CHF ([\d.]+)\/h /.exec(p.rate);
+  if (hourly) return "CHF " + (+hourly[1]).toFixed(2) + "/h";
   if (p.rate.startsWith("NIEDER")) return "CHF 0.50/h";
   if (p.rate.startsWith("HOCH"))
     return p.minutes === 30 ? "CHF 0.50 / 20 min" : "CHF 3 / 1 h";
@@ -33,18 +37,24 @@ function price(p) {
 function duration(p) {
   if (p.blue) return "1 h";
   if (!p.minutes) return "See sign";
+  if (p.minutes % 1440 === 0) return p.minutes / 1440 + " d";
   return p.minutes < 60 ? p.minutes + " min" : p.minutes / 60 + " h";
 }
 function Details({ p }) {
   const high = p.rate?.startsWith("HOCH");
-  const standard = high || p.rate?.startsWith("NIEDER");
+  const standard = high || /^(NIEDER|CHF [\d.]+\/h) /.test(p.rate ?? "");
   return (
     <section>
       <h2>{p.name}</h2>
       <p>
         <i className={p.blue ? "blue" : "white"} />{" "}
-        {p.blue ? "Blue zone" : "White zone"} ·{" "}
-        {p.line ? "Approx. " + p.n + " spaces" : "Individual bay"}
+        {p.blue ? "Blue zone" : p.blue === null ? "Marking unknown" : "White zone"}{" "}
+        ·{" "}
+        {p.line || p.approx
+          ? "Approx. " + p.n + (p.n === 1 ? " space" : " spaces")
+          : p.n > 1
+            ? p.n + " spaces"
+            : "Individual bay"}
       </p>
       <strong>{price(p)}</strong>
       {p.total !== undefined ? " estimated total" : ""} · {duration(p)}{" "}
@@ -60,7 +70,9 @@ function Details({ p }) {
         </p>
       )}
       {high && p.minutes >= 120 && <p>2 hours cost CHF 7.50.</p>}
-      {!p.rate && (
+      {p.street && <p>These spaces are spread along this street.</p>}
+      {p.limit && <p>The maximum stay applies {p.limit.replace("-", "–")} h.</p>}
+      {p.rate == null && p.blue !== null && (
         <p>
           Display your parking disc.{" "}
           {p.blue
@@ -93,7 +105,23 @@ function Details({ p }) {
     </section>
   );
 }
-function App({ data }) {
+function CitySelect({ city, className }) {
+  return (
+    <select
+      aria-label="City"
+      className={className}
+      value={city.id}
+      onChange={(e) => (location.hash = e.target.value)}
+    >
+      {cities.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+function App({ data, city }) {
   const map = useRef();
   const [zone, setZone] = useState("All");
   const [query, setQuery] = useState("");
@@ -105,14 +133,20 @@ function App({ data }) {
   const [full, setFull] = useState(false);
   const [editing, setEditing] = useState(false);
   const [period, setPeriod] = useState(null);
-  const timed = useMemo(() => matchingRows(data.rows, period), [data, period]);
+  const timed = useMemo(() => matchingRows(data.rows, period, city), [data, period]);
   const rows = useMemo(
     () =>
       timed.filter(
         (p) =>
           (zone === "All" || p.blue === (zone === "Blue")) &&
           (fee === "Any" ||
-            (period ? p.total > 0 : !!p.rate) === (fee === "Paid")),
+            (fee === "Paid"
+              ? period
+                ? p.total > 0
+                : !!p.rate
+              : period
+                ? p.total === 0
+                : p.rate == null)),
       ),
     [zone, fee, timed, period],
   );
@@ -175,6 +209,7 @@ function App({ data }) {
   return (
     <>
       <ParkingMap
+        city={city}
         full={full}
         onDismiss={collapse}
         rows={rows}
@@ -207,7 +242,9 @@ function App({ data }) {
         <div className="toolbar">
           <header>
             <b>P</b>
-            <h1>Zürich Parking</h1>
+            <h1>
+              <CitySelect city={city} /> Parking
+            </h1>
             <button title="About the data" onClick={() => toggle("info")}>
               <Info />
             </button>
@@ -217,13 +254,13 @@ function App({ data }) {
               <b className="mobile">P</b>
               <Search />
               <input
-                aria-label="Search streets in Zürich"
+                aria-label={"Search streets in " + city.name}
                 enterKeyHint="search"
                 autoComplete="off"
                 onKeyDownCapture={(e) => {
                   if (e.key === "Escape") collapse();
                 }}
-                placeholder="Search streets in Zürich"
+                placeholder={"Search streets in " + city.name}
                 value={query}
                 onFocus={() => {
                   reset();
@@ -263,6 +300,7 @@ function App({ data }) {
             </button>
           </div>
           <nav>
+            <CitySelect city={city} className="mobile" />
             {["All", "Blue", "White"].map((z) => (
               <button
                 key={z}
@@ -328,6 +366,7 @@ function App({ data }) {
           </div>
           {panel === "stay" ? (
             <StayForm
+              city={city}
               period={period}
               apply={(value) => {
                 reset();
@@ -373,20 +412,13 @@ function App({ data }) {
                     <section>
                       <h2>About the map</h2>
                       <p>
-                        Public blue and white car parking from{" "}
-                        <a href="https://data.stadt-zuerich.ch/dataset/geo_oeffentlich_zugaengliche_parkplaetze_dav">
-                          Stadt Zürich DAV
-                        </a>
-                        , dated {data.date}. Nearby{" "}
-                        <a href="https://data.stadt-zuerich.ch/dataset/geo_adressen_stadt_zuerich">
-                          city addresses
-                        </a>{" "}
-                        supply missing street names.
+                        Public car parking in {city.name} from{" "}
+                        <a href={city.source[1]}>{city.source[0]}</a>, dated{" "}
+                        {data.date}. {city.note}
                       </p>
                       <p>
-                        Numbers show capacity, including estimates of one space
-                        per six metres of parking strip. Mixed clusters use the
-                        majority colour. Zoom in to see bays and strips.
+                        Numbers show capacity, partly estimated. Mixed clusters
+                        use the majority colour. Zoom in for details.
                       </p>
                       <p>
                         Availability is not live. Check local signs and meters
@@ -463,11 +495,32 @@ function App({ data }) {
     </>
   );
 }
-const root = createRoot(document.getElementById("root"));
-fetch("./parking.json")
-  .then((r) => r.json())
-  .then((data) => {
-    data.rows.forEach((p, id) => (p.id = id));
-    root.render(<App data={data} />);
-  })
-  .catch(() => root.render(<p>Parking data unavailable. Reload to retry.</p>));
+function Root() {
+  const [id, setId] = useState(location.hash.slice(1));
+  const [loaded, setLoaded] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const city = cities.find((c) => c.id === id) ?? cities[0];
+  useEffect(() => {
+    const change = () => setId(location.hash.slice(1));
+    addEventListener("hashchange", change);
+    return () => removeEventListener("hashchange", change);
+  }, []);
+  useEffect(() => {
+    const request = new AbortController();
+    setFailed(false);
+    document.title = city.name + " Parking";
+    fetch("./" + city.id + ".json", { signal: request.signal })
+      .then((r) => r.json())
+      .then((data) => {
+        data.rows.forEach((p, id) => (p.id = id));
+        setLoaded({ city, data });
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setFailed(true);
+      });
+    return () => request.abort();
+  }, [city]);
+  if (failed) return <p>Parking data unavailable. Reload to retry.</p>;
+  return loaded && <App key={loaded.city.id} {...loaded} />;
+}
+createRoot(document.getElementById("root")).render(<Root />);
